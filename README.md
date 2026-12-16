@@ -232,7 +232,9 @@ jobs:
 
 The config must use `refFile` (or `ref` pointing at a file). The pull request
 uses `GITHUB_TOKEN` by default; enable *Settings → Actions → General → Allow
-GitHub Actions to create and approve pull requests*, and note that pull requests
+GitHub Actions to create and approve pull requests* (organization-owned
+repositories also need this allowed in the organization's Actions settings),
+and note that pull requests
 opened with `GITHUB_TOKEN` do not trigger other workflows. Provide an
 `UPDATE_TOKEN` secret (fine-grained PAT with `contents: write` and
 `pull-requests: write`) to run the project's normal PR checks.
