@@ -15,31 +15,44 @@ with `git apply -p1`. There is no order, so two changes to the same file are the
 same patch and can never conflict with each other. The model is the same one
 Paper uses for Minecraft sources.
 
-No Python dependencies; `git` is the only requirement.
+A single static binary; `git` is the only runtime dependency.
 
 ## Install
 
-### Arch Linux
-
-PKGBUILDs live under [`packaging/arch/`](packaging/arch): `gitfile` (tagged
-release) and `gitfile-git` (tracks the repo). Build and install either one:
-
 ```sh
-git clone https://github.com/ProjectUnified/GitFile.git
-cd GitFile/packaging/arch/gitfile
-makepkg -si
+curl -fsSL https://raw.githubusercontent.com/ProjectUnified/GitFile/main/install.sh | bash
 ```
 
-Use `packaging/arch/gitfile-git` instead to follow `main`. Both directories are
-AUR-shaped (PKGBUILD + .SRCINFO), so they can be published as-is.
+The script downloads the release binary for your OS/architecture, verifies its
+checksum, and installs it to `/usr/local/bin` (or `~/.local/bin` when that is
+not writable). Set `GITFILE_INSTALL_DIR` to choose another directory and
+`GITFILE_VERSION` to pin a release tag.
 
-### Other systems
+Uninstall with:
 
 ```sh
-pipx install "git+https://github.com/ProjectUnified/GitFile.git"
-# or run it straight from a checkout:
-python3 /path/to/GitFile/gitfile.py --help
-./gitfile --help
+curl -fsSL https://raw.githubusercontent.com/ProjectUnified/GitFile/main/uninstall.sh | bash
+```
+
+With Go installed, `go install github.com/ProjectUnified/GitFile/cmd/gitfile@main`
+also works. To run from a checkout:
+
+```sh
+go run ./cmd/gitfile --help
+go build -o gitfile ./cmd/gitfile
+```
+
+### Windows (PowerShell)
+
+```powershell
+irm https://raw.githubusercontent.com/ProjectUnified/GitFile/main/install.ps1 | iex
+```
+
+Installs to `%LOCALAPPDATA%\Programs\gitfile` and adds it to the user PATH.
+Set `GITFILE_INSTALL_DIR` or `GITFILE_VERSION` to override. Uninstall with:
+
+```powershell
+irm https://raw.githubusercontent.com/ProjectUnified/GitFile/main/uninstall.ps1 | iex
 ```
 
 ## Config
@@ -187,10 +200,46 @@ export. The resulting patches are `patches/src/...` and `patches/pom.xml.patch`.
 `"source": "src"` is shorthand for a single identity mapping; use `sources`
 when a project copies several upstream trees.
 
+## GitHub Action
+
+[`update-upstream.yml`](.github/workflows/update-upstream.yml) is a reusable
+workflow that checks the upstream HEAD, updates the configured ref file, runs
+`gitfile sync` and `gitfile update`, and opens (or updates) a pull request with
+the new ref and regenerated patches. If a patch conflicts with upstream, the
+job fails and no pull request is created; resolve the conflict locally, merge
+it, and the next run starts from the merged ref.
+
+Add this caller workflow to the project:
+
+```yaml
+name: Update upstream ref
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    uses: ProjectUnified/GitFile/.github/workflows/update-upstream.yml@main
+    secrets: inherit
+```
+
+The config must use `refFile` (or `ref` pointing at a file). The pull request
+uses `GITHUB_TOKEN` by default; enable *Settings → Actions → General → Allow
+GitHub Actions to create and approve pull requests*, and note that pull requests
+opened with `GITHUB_TOKEN` do not trigger other workflows. Provide an
+`UPDATE_TOKEN` secret (fine-grained PAT with `contents: write` and
+`pull-requests: write`) to run the project's normal PR checks.
+
 ## Tests
 
 ```sh
-python3 tests/test_gitfile.py
+go test ./...
 ```
 
 The suite builds throwaway local upstream repos and covers sync, update,

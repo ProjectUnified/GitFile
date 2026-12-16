@@ -1,3 +1,0 @@
-#!/usr/bin/env sh
-# Convenience wrapper so `./gitfile ...` works without installing.
-exec python3 "$(dirname "$0")/gitfile.py" "$@"

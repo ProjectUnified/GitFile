@@ -1,11 +1,3 @@
-__pycache__/
-*.pyc
-*.egg-info/
-build/
-dist/
-.pytest_cache/
-
-# makepkg
-packaging/arch/*/src/
-packaging/arch/*/pkg/
-packaging/arch/*/*.pkg.tar.*
+# local builds
+/gitfile
+/dist/
