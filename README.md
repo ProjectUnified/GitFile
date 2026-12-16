@@ -88,6 +88,7 @@ GITFILE_MODE      "baseline" or "work"
 ## Commands
 
 ```sh
+gitfile update-ref # point the configured ref file at the upstream HEAD
 gitfile sync      # clone upstream, build baseline + work tree, apply patches
 gitfile update    # regenerate patches from work tree vs baseline
 gitfile revert    # restore files from the baseline and drop their patches (file or dir)
@@ -203,7 +204,7 @@ when a project copies several upstream trees.
 ## GitHub Action
 
 [`update-upstream.yml`](.github/workflows/update-upstream.yml) is a reusable
-workflow that checks the upstream HEAD, updates the configured ref file, runs
+workflow that runs `gitfile update-ref` to update the configured ref file, then
 `gitfile sync` and `gitfile update`, and opens (or updates) a pull request with
 the new ref and regenerated patches. If a patch conflicts with upstream, the
 job fails and no pull request is created; resolve the conflict locally, merge

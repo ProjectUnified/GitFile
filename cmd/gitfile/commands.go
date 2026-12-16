@@ -70,6 +70,64 @@ func writeMarker(baseline, sha string) error {
 	return os.WriteFile(joinRel(baseline, markerName), []byte(sha+"\n"), 0o644)
 }
 
+func cmdUpdateRef(cfg map[string]any, root string) (int, error) {
+	refPath, err := refFilePath(cfg, root)
+	if err != nil {
+		return 1, err
+	}
+	data, err := os.ReadFile(refPath)
+	if err != nil {
+		return 1, err
+	}
+	current := strings.TrimSpace(string(data))
+	if current == "" {
+		return 1, fmt.Errorf("upstream ref is empty")
+	}
+	url := cfgStr(cfg, "upstream")
+	if url == "" {
+		return 1, fmt.Errorf("config needs an 'upstream' URL")
+	}
+	res := gitRun(root, "ls-remote", url, "HEAD")
+	if res.code != 0 {
+		detail := strings.TrimSpace(res.stderr)
+		if detail == "" {
+			detail = strings.TrimSpace(res.stdout)
+		}
+		return 1, fmt.Errorf("git ls-remote %s failed: %s", url, detail)
+	}
+	latest := ""
+	for _, line := range strings.Split(res.stdout, "\n") {
+		parts := strings.Fields(line)
+		if len(parts) >= 2 && parts[1] == "HEAD" {
+			latest = parts[0]
+			break
+		}
+		if latest == "" && len(parts) >= 1 {
+			latest = parts[0]
+		}
+	}
+	if latest == "" {
+		return 1, fmt.Errorf("git ls-remote %s returned no HEAD", url)
+	}
+	if latest == current {
+		fmt.Printf("upstream ref is up to date at %s\n", shortSHA(current))
+		return 0, nil
+	}
+	perm := os.FileMode(0o644)
+	if st, err := os.Stat(refPath); err == nil {
+		perm = st.Mode().Perm()
+	}
+	if err := os.WriteFile(refPath, []byte(latest+"\n"), perm); err != nil {
+		return 1, err
+	}
+	display, err := relSlash(root, refPath)
+	if err != nil {
+		display = refPath
+	}
+	fmt.Printf("updated %s: %s -> %s\n", display, shortSHA(current), shortSHA(latest))
+	return 0, nil
+}
+
 func cmdSync(cfg map[string]any, root string, args syncArgs) (int, error) {
 	patchesDir, baseline, upstreamDir, err := statePaths(cfg, root)
 	if err != nil {

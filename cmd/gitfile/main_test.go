@@ -205,6 +205,23 @@ func (e *testEnv) patch(rel string) string {
 	return filepath.Join(e.project, "patches", filepath.FromSlash(rel)+".patch")
 }
 
+func TestUpdateRefPointsRefFileAtUpstreamHead(t *testing.T) {
+	e := newTestEnv(t)
+	out := mustOK(t, e.project, "update-ref")
+	mustContain(t, out, "up to date")
+	mustEqual(t, strings.TrimSpace(readFile(t, filepath.Join(e.project, "upstream.ref"))), e.ref)
+
+	writeFile(t, filepath.Join(e.upstream, "mod/src/main/java/demo/Bar.java"), strings.Replace(barSource, "return 2;", "return 3;", 1))
+	runGit(t, e.upstream, "add", "-A")
+	runGit(t, e.upstream, "commit", "-qm", "upstream change")
+	newRef := strings.TrimSpace(runGit(t, e.upstream, "rev-parse", "HEAD"))
+
+	out = mustOK(t, e.project, "update-ref")
+	mustContain(t, out, "updated upstream.ref")
+	mustEqual(t, strings.TrimSpace(readFile(t, filepath.Join(e.project, "upstream.ref"))), newRef)
+	mustOK(t, e.project, "sync")
+}
+
 func TestSyncCreatesWorkTree(t *testing.T) {
 	e := newTestEnv(t)
 	mustOK(t, e.project, "sync")

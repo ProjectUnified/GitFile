@@ -171,6 +171,26 @@ func sourcePaths(cfg map[string]any) ([]string, error) {
 	return result, nil
 }
 
+func refFilePath(cfg map[string]any, root string) (string, error) {
+	if refFile := cfgStr(cfg, "refFile"); refFile != "" {
+		refPath := joinRel(root, refFile)
+		if !isFile(refPath) {
+			return "", fmt.Errorf("refFile not found: %s", refPath)
+		}
+		return refPath, nil
+	}
+	if v, ok := cfg["ref"]; ok && v != nil {
+		value := fmt.Sprint(v)
+		if value != "" {
+			candidate := joinRel(root, value)
+			if isFile(candidate) {
+				return candidate, nil
+			}
+		}
+	}
+	return "", fmt.Errorf("config needs 'refFile' (or 'ref' pointing at a file) to update the upstream ref")
+}
+
 func resolveRef(cfg map[string]any, root string) (string, error) {
 	if refFile := cfgStr(cfg, "refFile"); refFile != "" {
 		refPath := joinRel(root, refFile)

@@ -27,66 +27,35 @@ jobs:
           go install github.com/ProjectUnified/GitFile/cmd/gitfile@main
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
-      - name: Resolve upstream ref
-        id: ref
+      - name: Update upstream ref and patches
         run: |
-          ref_file=$(jq -r '.refFile // empty' gitfile.json)
-          if [ -z "$ref_file" ]; then
-            ref=$(jq -r '.ref // empty' gitfile.json)
-            if [ -n "$ref" ] && [ -f "$ref" ]; then
-              ref_file=$ref
-            else
-              echo "gitfile.json must set 'refFile' (or 'ref' to a file path) for automated updates" >&2
-              exit 1
-            fi
-          fi
-          pinned=$(tr -d '[:space:]' < "$ref_file")
-          url=$(jq -r '.upstream // empty' gitfile.json)
-          if [ -z "$url" ]; then
-            echo "gitfile.json has no 'upstream' URL" >&2
-            exit 1
-          fi
-          latest=$(git ls-remote "$url" HEAD | awk '{print $1}')
-          if [ -z "$latest" ]; then
-            echo "git ls-remote $url failed" >&2
-            exit 1
-          fi
-          changed=true
-          if [ "$pinned" = "$latest" ]; then changed=false; fi
-          echo "pinned ${pinned:0:12}, upstream ${latest:0:12}"
-          {
-            echo "changed=$changed"
-            echo "ref_file=$ref_file"
-            echo "old_sha=$pinned"
-            echo "new_sha=$latest"
-            echo "old_short=${pinned:0:12}"
-            echo "new_short=${latest:0:12}"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Update ref and sync patches
-        if: steps.ref.outputs.changed == 'true'
-        env:
-          REF_FILE: ${{ steps.ref.outputs.ref_file }}
-          NEW_SHA: ${{ steps.ref.outputs.new_sha }}
-        run: |
-          printf '%s\n' "$NEW_SHA" > "$REF_FILE"
+          gitfile update-ref
           gitfile sync
           gitfile update
 
+      - name: Detect changes
+        id: changes
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Show conflicts
-        if: failure() && steps.ref.outputs.changed == 'true'
+        if: failure()
         run: gitfile status || true
 
       - name: Create or update pull request
-        if: steps.ref.outputs.changed == 'true'
+        if: steps.changes.outputs.changed == 'true'
         uses: peter-evans/create-pull-request@v7
         with:
           token: ${{ secrets.UPDATE_TOKEN || github.token }}
           branch: gitfile/update-upstream
           delete-branch: true
-          commit-message: Update upstream ref to ${{ steps.ref.outputs.new_short }}
-          title: Update upstream ref to ${{ steps.ref.outputs.new_short }}
+          commit-message: Update upstream ref and patches
+          title: Update upstream ref
           body: |
-            Updates the pinned upstream ref from `${{ steps.ref.outputs.old_sha }}` to `${{ steps.ref.outputs.new_sha }}`.
+            Updated the pinned upstream ref and regenerated the per-file patches.
 
-            Patches were regenerated with `gitfile sync` and `gitfile update`.
+            Generated with `gitfile update-ref && gitfile sync && gitfile update`.

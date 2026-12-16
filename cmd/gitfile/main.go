@@ -13,6 +13,7 @@ func usage(fs *flag.FlagSet) {
 	fmt.Fprintf(os.Stderr, "usage: gitfile [-c CONFIG] [--root ROOT] <command> [options]\n")
 	fmt.Fprintf(os.Stderr, "\ncommands:\n")
 	fmt.Fprintf(os.Stderr, "  sync    fetch upstream, rebuild baseline + work tree, apply patches\n")
+	fmt.Fprintf(os.Stderr, "  update-ref  point the pinned upstream ref at the upstream HEAD\n")
 	fmt.Fprintf(os.Stderr, "  update  regenerate per-file patches from the working tree\n")
 	fmt.Fprintf(os.Stderr, "  revert  restore files from the baseline and drop their patches\n")
 	fmt.Fprintf(os.Stderr, "  apply   apply existing patches without fetching upstream\n")
@@ -57,6 +58,7 @@ func runCLI(argv []string) int {
 	switch command {
 	case "sync":
 		subFlags.BoolVar(&syncOpt.noRegen, "no-regen", false, "do not rewrite patches after a clean rebase")
+	case "update-ref":
 	case "update":
 		subFlags.BoolVar(&updateOpt.force, "force", false, "record even if conflict markers/.rej files remain")
 	case "revert":
@@ -99,6 +101,8 @@ func runCLI(argv []string) int {
 	switch command {
 	case "sync":
 		code, err = cmdSync(cfg, root, syncOpt)
+	case "update-ref":
+		code, err = cmdUpdateRef(cfg, root)
 	case "update":
 		code, err = cmdUpdate(cfg, root, updateOpt)
 	case "revert":
