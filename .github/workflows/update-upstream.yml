@@ -49,14 +49,29 @@ jobs:
 
       - name: Create or update pull request
         if: steps.changes.outputs.changed == 'true'
-        uses: peter-evans/create-pull-request@v7
-        with:
-          token: ${{ secrets.UPDATE_TOKEN || github.token }}
-          branch: gitfile/update-upstream
-          delete-branch: true
-          commit-message: Update upstream ref and patches
-          title: Update upstream ref
-          body: |
-            Updated the pinned upstream ref and regenerated the per-file patches.
+        env:
+          GH_TOKEN: ${{ secrets.UPDATE_TOKEN || github.token }}
+        run: |
+          branch="gitfile/update-upstream"
+          base=$(git symbolic-ref --short HEAD)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "no changes to commit"
+            exit 0
+          fi
+          git commit -m "Update upstream ref and patches"
+          git push --force origin "$branch"
 
-            Generated with `gitfile update-ref && gitfile sync && gitfile update`.
+          title="Update upstream ref"
+          body='Updated the pinned upstream ref and regenerated the per-file patches.
+
+          Generated with `gitfile update-ref && gitfile sync && gitfile update`.'
+          pr=$(gh pr list --head "$branch" --state open --json number --jq '.[0].number')
+          if [ -z "$pr" ] || [ "$pr" = "null" ]; then
+            gh pr create --base "$base" --head "$branch" --title "$title" --body "$body"
+          else
+            gh pr edit "$pr" --title "$title" --body "$body"
+          fi
